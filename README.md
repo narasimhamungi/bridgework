@@ -1,98 +1,12 @@
-# Bridgework
+# Variance attribution with Shapley values
 
 [![CI](https://github.com/narasimhamungi/bridgework/actions/workflows/ci.yml/badge.svg)](https://github.com/narasimhamungi/bridgework/actions/workflows/ci.yml)
 
-> Order-independent variance attribution (exact Shapley) with the interaction
-> structure reported, not hidden; global sensitivity (Sobol/Morris) and
-> threshold analysis; a self-contained HTML workpaper; one engine across
-> three companies and two model types (free cash flow and DCF valuation).
-> Specified in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+Explains why a financial model's output changed between two versions, without the walk-order problem. When analysts explain a change driver by driver in a sequential variance bridge, the order they walk through the drivers changes how much each one is credited with. On this repo's Zoom fixture, `revenue_growth`'s credited impact moves from +$11.06M to +$14.92M depending only on walk order, with no change to the economics.
 
-## What this is
+This repo reports an exact Shapley decomposition instead: order-independent, reconciling to the total change by construction, with the sequential bridge kept as a diagnostic of how far off the usual approach would be. Interactions between drivers are reported rather than hidden, global sensitivity (Sobol/Morris) and threshold analysis show which inputs matter, and the output is a self-contained HTML workpaper. One engine covers three companies and two model types (free cash flow and DCF valuation).
 
-A deterministic diagnostic layer that answers, for a controlled financial
-model: **why did the primary output change between two versions, and how
-much should you trust that explanation?**
-
-The core problem: when analysts explain a number change driver-by-driver
-in Excel, the order they walk through the drivers secretly changes the
-answer. On this repo's own Zoom fixture, `revenue_growth`'s credited
-impact swings from +$11.06M to +$14.92M depending purely on walk order —
-with zero change to the underlying economics.
-
-Bridgework fixes this with an exact Shapley decomposition (order-independent,
-reconciles to the total variance by construction) reported as the primary
-number, with the sequential bridge kept only as a diagnostic showing how
-wrong the naive approach would have been.
-
-![Shapley attribution with sequential range whiskers](examples/zoom/shapley_attribution.png)
-
-*Bars are the order-independent Shapley figure. Black whiskers show the full
-range a sequential walk could have produced — the ambiguity the bars remove.*
-
-> **New here? Read [`docs/WORKED_EXAMPLE.md`](docs/WORKED_EXAMPLE.md) first.**
-> One variance walked end to end, no code and no game theory — what the
-> problem looks like on a real forecast, and what you'd say to a CFO.
-
-**See it without running anything:** [`examples/zoom/report.md`](examples/zoom/report.md)
-renders directly on GitHub. Download [`examples/zoom/report.html`](examples/zoom/report.html)
-for the full designed workpaper (charts embedded, opens offline).
-Also: [Caterpillar](examples/caterpillar/report.md) ·
-[Northwind](examples/northwind/report.md).
-
-## Quickstart
-
-**What you supply: seven driver values per version — not filings.** If you
-have ordinary line items instead of ratios, `bridgework derive` does the
-arithmetic and writes the driver files, showing its working:
-
-```bash
-bridgework derive --template lines_v1.yaml   # blank form to fill in
-bridgework derive lines_v1.yaml lines_v2.yaml
-bridgework compare v1_drivers.yaml v2_drivers.yaml --full
-```
-
-`derive` is arithmetic only. **It does not read 10-Ks, annual reports, PDFs
-or XBRL**, and that is deliberate: deciding what belongs in "operating
-expense" is a judgement an analyst must own, and automating it would need
-either an LLM inside the calculation path — destroying the determinism and
-auditability this project rests on — or brittle heuristics that fail
-silently. You decide what the numbers mean; the tool does the division and
-shows you the arithmetic.
-
-```bash
-pip install -r requirements.txt
-pip install -e .
-
-# Variance bridge only
-bridgework compare data/illustrative/zoom_v1_drivers.yaml data/illustrative/zoom_v2_drivers.yaml
-
-# Adds sensitivity (DIA) and threshold (TBA) analysis
-bridgework compare data/illustrative/zoom_v1_drivers.yaml data/illustrative/zoom_v2_drivers.yaml --full
-
-# A different company entirely — same engine, no code changes
-bridgework compare data/caterpillar/cat_v1_drivers.yaml data/caterpillar/cat_v2_drivers.yaml --full
-
-# A different question entirely — why did the price target move?
-bridgework compare data/dcf_valuation/target_v1_drivers.yaml data/dcf_valuation/target_v2_drivers.yaml --full
-
-pytest tests/ -v      # 179 passed
-```
-
-Outputs land in `outputs/` (CSVs, PNGs, `report.md`, and **`report.html`** —
-a single self-contained file with charts embedded, designed to be read by
-someone who will never open the code) and `models/`
-(`zoom_v1.xlsx`, `zoom_v2.xlsx` — formula-driven, auditable in Excel or
-LibreOffice, zero formula errors on recalculation).
-
-You can also feed a hand-edited workbook straight back in:
-
-```bash
-bridgework compare data/illustrative/zoom_v1_drivers.yaml models/zoom/v2.xlsx
-```
-
-— any change outside the 7 driver cells is rejected with an itemized error
-(the Excel contract, see `schema/excel_contract.md`).
+[![One-page overview](docs/overview.png)](docs/overview.pdf)
 
 ## Results (Zoom fixture, locked by golden tests)
 
@@ -110,9 +24,76 @@ bridgework compare data/illustrative/zoom_v1_drivers.yaml models/zoom/v2.xlsx
 | opex_pct | +96.79 | 248% |
 | capex_pct | −70.82 | −182% |
 
-**Non-additivity:** net +$0.60M (partially cancels — not the recommended
-risk metric), **L1 $3.86M** (never cancels — the correct model-risk
+**Non-additivity:** net +$0.60M (partially cancels, not the recommended
+risk metric), **L1 $3.86M** (never cancels, the correct model-risk
 diagnostic; see `docs/methodology.md`).
+
+## Where to start
+
+> **New here? Read [`docs/WORKED_EXAMPLE.md`](docs/WORKED_EXAMPLE.md) first.**
+> One variance walked end to end, no code and no game theory, what the
+> problem looks like on a real forecast, and what you'd say to a CFO.
+
+**See it without running anything:** [`examples/zoom/report.md`](examples/zoom/report.md)
+renders directly on GitHub. Download [`examples/zoom/report.html`](examples/zoom/report.html)
+for the full designed workpaper (charts embedded, opens offline).
+Also: [Caterpillar](examples/caterpillar/report.md) ·
+[Northwind](examples/northwind/report.md).
+
+## Run it
+
+**What you supply: seven driver values per version, not filings.** If you
+have ordinary line items instead of ratios, `bridgework derive` does the
+arithmetic and writes the driver files, showing its working:
+
+```bash
+bridgework derive --template lines_v1.yaml   # blank form to fill in
+bridgework derive lines_v1.yaml lines_v2.yaml
+bridgework compare v1_drivers.yaml v2_drivers.yaml --full
+python scripts/build_overview.py             # the one-page overview in docs/, from examples/
+```
+
+`derive` is arithmetic only. **It does not read 10-Ks, annual reports, PDFs
+or XBRL**, and that is deliberate: deciding what belongs in "operating
+expense" is a judgement an analyst must own, and automating it would need
+either an LLM inside the calculation path, destroying the determinism and
+auditability this project rests on, or brittle heuristics that fail
+silently. You decide what the numbers mean; the tool does the division and
+shows you the arithmetic.
+
+```bash
+pip install -r requirements.txt
+pip install -e .
+
+# Variance bridge only
+bridgework compare data/illustrative/zoom_v1_drivers.yaml data/illustrative/zoom_v2_drivers.yaml
+
+# Adds sensitivity (DIA) and threshold (TBA) analysis
+bridgework compare data/illustrative/zoom_v1_drivers.yaml data/illustrative/zoom_v2_drivers.yaml --full
+
+# A different company entirely, same engine, no code changes
+bridgework compare data/caterpillar/cat_v1_drivers.yaml data/caterpillar/cat_v2_drivers.yaml --full
+
+# A different question entirely, why did the price target move?
+bridgework compare data/dcf_valuation/target_v1_drivers.yaml data/dcf_valuation/target_v2_drivers.yaml --full
+
+pytest tests/ -v      # 179 passed
+```
+
+Outputs land in `outputs/` (CSVs, PNGs, `report.md`, and **`report.html`**,
+a single self-contained file with charts embedded, designed to be read by
+someone who will never open the code) and `models/`
+(`zoom_v1.xlsx`, `zoom_v2.xlsx`, formula-driven, auditable in Excel or
+LibreOffice, zero formula errors on recalculation).
+
+You can also feed a hand-edited workbook straight back in:
+
+```bash
+bridgework compare data/illustrative/zoom_v1_drivers.yaml models/zoom/v2.xlsx
+```
+
+Any change outside the 7 driver cells is rejected with an itemized error
+(the Excel contract, see `schema/excel_contract.md`).
 
 ## Architecture
 
@@ -120,13 +101,13 @@ diagnostic; see `docs/methodology.md`).
 bridgework/
 ├── schema/                    Canonical driver taxonomy + Excel contract
 ├── data/
-│   ├── illustrative/           Zoom — canonical-named driver files
-│   ├── caterpillar/            CAT — company adapter + native-named drivers
-│   ├── synthetic_retail/       Northwind — the mapping-only proof case
-│   └── dcf_valuation/          Synthetic DCF — valuation attribution
+│   ├── illustrative/           Zoom, canonical-named driver files
+│   ├── caterpillar/            CAT, company adapter + native-named drivers
+│   ├── synthetic_retail/       Northwind, the mapping-only proof case
+│   └── dcf_valuation/          Synthetic DCF, valuation attribution
 ├── models/                    Generated Excel workbooks (byproduct, not source of truth)
 ├── src/bridgework/
-│   ├── model.py                Canonical calc — Drivers dataclass, compute_fcf
+│   ├── model.py                Canonical calc, Drivers dataclass, compute_fcf
 │   ├── ingestion.py             YAML loading + Excel generation + constrained round-trip
 │   ├── sia.py                   7 structural checks + 1 reserved (regression gate)
 │   ├── variance_bridge.py       Sequential (diagnostic) + Shapley exact/Monte-Carlo (primary)
@@ -136,7 +117,7 @@ bridgework/
 │   ├── model_spec.py            Model registry (fcf | dcf)
 │   ├── dia.py                   Tornado, Sobol, Morris sensitivity
 │   ├── tba.py                   Threshold analysis + monotonicity guard
-│   ├── audit.py                 Run manifest — input hash, code version, timestamp
+│   ├── audit.py                 Run manifest, input hash, code version, timestamp
 │   ├── report.py                Deterministic executive summary + full markdown report
 │   ├── plots.py                 IBCS/ISO-24896-aligned charts
 │   ├── html_report.py           Self-contained HTML workpaper
@@ -151,21 +132,21 @@ bridgework/
 | [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) | The governing architecture spec this was built from |
 | [`docs/methodology.md`](docs/methodology.md) | The maths: Shapley, interaction indices, Sobol, threshold guards |
 | [`docs/decision_diary.md`](docs/decision_diary.md) | Every non-trivial choice, with options considered and trade-offs |
-| [`docs/limitations.md`](docs/limitations.md) | What this does *not* do — read before trusting output |
+| [`docs/limitations.md`](docs/limitations.md) | What this does *not* do, read before trusting output |
 | [`docs/PAPER.md`](docs/PAPER.md) | Technical report: method, results, validation |
 | [`docs/phase_0_findings.md`](docs/phase_0_findings.md) | The proof-of-concept that justified building it |
 
 ## Why DIA exists alongside Shapley
 
 They answer different questions, and the difference is not academic. On
-this repo's own fixture, `cogs_pct` **never changed** between V1 and V2 —
+this repo's own fixture, `cogs_pct` **never changed** between V1 and V2,
 so Shapley correctly assigns it nothing. Yet DIA shows it is the
 **second-largest driver of output uncertainty** (Sobol ST ≈ 0.17). An
 analyst reading only the variance bridge would not know that.
 
-- **Shapley** — retrospective: attributes a *realized* change. "Who caused
+- **Shapley**, retrospective: attributes a *realized* change. "Who caused
   what already happened?"
-- **DIA/Sobol** — prospective: attributes *variance* under an assumed
+- **DIA/Sobol**, prospective: attributes *variance* under an assumed
   input distribution. "What should I worry about next?"
 
 ## How far does the schema actually generalise?
@@ -173,22 +154,22 @@ analyst reading only the variance bridge would not know that.
 Three companies, three deliberately different economic shapes, one engine.
 Note precisely what this shows: **vocabulary and parameter generalisation
 within a fixed model form**, not that the seven-driver equation suits any
-business. It does not — see the bank case in
+business. It does not, see the bank case in
 [`docs/limitations.md`](docs/limitations.md), which the tool accepts without
 complaint and should not.
 
 | | Gross margin | CapEx intensity | Working capital |
 |---|---:|---:|---:|
-| Zoom — software | ~76% | 3.0% | positive |
-| Caterpillar — heavy industry | ~38% | 5.0% | positive |
-| Northwind — retail *(synthetic)* | ~26% | 2.0% | **negative** |
+| Zoom, software | ~76% | 3.0% | positive |
+| Caterpillar, heavy industry | ~38% | 5.0% | positive |
+| Northwind, retail *(synthetic)* | ~26% | 2.0% | **negative** |
 
 Each writes its driver files in its own vocabulary (CAT reports "sales and
 revenues" and "cost of sales", not "revenue" and "COGS") and binds them to
 canonical roles through a `mapping.yaml` adapter.
 
 **The mapping-only rule, tested honestly.** Building the mapping mechanism
-was itself a one-time change to `ingestion.py` — the rule can't be met by
+was itself a one-time change to `ingestion.py`, the rule can't be met by
 a codebase with no mapping layer. So: the mechanism landed with
 Caterpillar, that state was committed, then a *third* company was added
 and verified with `git status --porcelain src/`, which returned empty.
@@ -198,7 +179,7 @@ Three YAML files, zero source changes.
 
 The same engine, pointed at a DCF instead of a cash-flow model. Terminal
 value is `FCF₅ × (1+g) / (WACC − g)`, so WACC and terminal growth interact
-through a *difference in a denominator* — violently non-linear where the
+through a *difference in a denominator*, violently non-linear where the
 FCF model is nearly bilinear:
 
 | | Zoom FCF | DCF valuation |
@@ -213,7 +194,7 @@ changes WACC's credited impact by $8.12 per share. See
 
 The DCF also needed a guard the FCF model didn't: Shapley evaluates every
 *coalition*, so a mix of V1's WACC with V2's terminal growth can give
-`WACC ≤ g` — an undefined model — even when both versions are valid alone.
+`WACC ≤ g`, an undefined model, even when both versions are valid alone.
 The engine refuses explicitly rather than returning a negative-denominator
 terminal value.
 
@@ -227,7 +208,7 @@ widespread: variance bridges are everywhere in FP&A, equity research and
 diligence, and the walk-order choice genuinely is undisclosed. The *fix* is
 correct and proven. But the tool runs on a compact seven-driver model, not
 on anyone's actual forty-tab workbook, and the schema does not fit most
-real models — it will accept a bank without complaint and produce confident
+real models, it will accept a bank without complaint and produce confident
 nonsense.
 
 Getting from here to production use would mean solving model ingestion and
@@ -237,15 +218,15 @@ address. Read it as a demonstration of method, not as a deployable tool.
 ## What is not here
 
 The DCF model attributes valuation *movement*; it does not demonstrate IB
-modelling craft — no debt schedules, no purchase price allocation, no
+modelling craft, no debt schedules, no purchase price allocation, no
 accretion/dilution, no comps. The DCF dataset is fully synthetic, as is
-Northwind — neither's figures may be cited. Caterpillar's
+Northwind, neither's figures may be cited. Caterpillar's
 opex ratio is a balancing figure and its tax/NWC/capex values are
 illustrative, not filed (see `data/caterpillar/assumptions.md`). DIA's
 ±20% input distribution and TBA's default search ranges are documented
 assumptions, not calibrated facts. Full list: `docs/limitations.md`.
 
-## Design principles (non-negotiable, per the Blueprint)
+## Design principles
 
 Finance before technology · determinism before AI (no LLM anywhere in the
 calculation path) · reproducibility (no seeds left undocumented, no
