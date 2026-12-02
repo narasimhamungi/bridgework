@@ -1,6 +1,6 @@
 # Variance attribution with Shapley values
 
-[![CI](https://github.com/narasimhamungi/bridgework/actions/workflows/ci.yml/badge.svg)](https://github.com/narasimhamungi/bridgework/actions/workflows/ci.yml)
+[![CI](https://github.com/narasimhamungi/variance-attribution/actions/workflows/ci.yml/badge.svg)](https://github.com/narasimhamungi/variance-attribution/actions/workflows/ci.yml)
 
 Explains why a financial model's output changed between two versions, without the walk-order problem. When analysts explain a change driver by driver in a sequential variance bridge, the order they walk through the drivers changes how much each one is credited with. On this repo's Zoom fixture, `revenue_growth`'s credited impact moves from +$11.06M to +$14.92M depending only on walk order, with no change to the economics.
 
